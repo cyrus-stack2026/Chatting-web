@@ -1,0 +1,386 @@
+<!DOCTYPE html>
+<html lang="tl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AestheticChat</title>
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- React & ReactDOM CDN -->
+  <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <!-- Babel para sa JSX -->
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <style>
+    @keyframes pulseSlow {
+      0%, 100% { opacity: 0.1; }
+      50% { opacity: 0.25; }
+    }
+    .animation-pulse-slow {
+      animation: pulseSlow 4s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+    }
+  </style>
+</head>
+<body class="bg-slate-950 text-slate-100 overflow-hidden m-0 p-0">
+  <div id="root"></div>
+
+  <script type="text/babel">
+    const { useState, useEffect, useRef } = React;
+
+    // Helper para sa Lucide Icons
+    const Icon = ({ name, className = "w-5 h-5", ...props }) => {
+      const ref = useRef(null);
+      useEffect(() => {
+        if (ref.current && window.lucide) {
+          window.lucide.createIcons();
+        }
+      }, [name]);
+      return <i data-lucide={name} ref={ref} className={className} {...props}></i>;
+    };
+
+    const glassClass = "bg-white/5 border border-white/10 backdrop-blur-xl rounded-3xl";
+    const gradientText = "bg-gradient-to-r from-violet-400 via-indigo-300 to-rose-300 bg-clip-text text-transparent";
+    const inputClass = "w-full bg-slate-900/50 border border-white/10 rounded-xl px-4 py-3 text-sm focus:ring-2 focus:ring-violet-500 focus:outline-none transition-all placeholder-slate-500 text-white";
+    const btnPrimary = "w-full bg-gradient-to-r from-violet-600 to-indigo-600 hover:from-violet-500 hover:to-indigo-500 text-white font-semibold py-3 rounded-xl transition-all shadow-lg shadow-indigo-500/20 active:scale-95";
+
+    const MOCK_CONTACTS = [
+      { id: 'gemini', name: 'Gemini AI Bot', avatar: '🤖', bio: 'AI Assistant ✨', status: 'Online', isAI: true },
+      { id: 2, name: 'Aesthetic Anya', avatar: '🌸', bio: 'Living my best life 🍃', status: 'Online' },
+      { id: 3, name: 'Chill Caleb', avatar: '🎧', bio: 'Code & Coffee ☕️', status: 'Offline' },
+      { id: 4, name: 'Design Duo', avatar: '👥', bio: 'Project Collaboration', status: 'Online', isGroup: true },
+    ];
+
+    const MOCK_MESSAGES = {
+      'gemini': [
+        { id: 1, sender: 'gemini', type: 'text', content: 'Kamusta! ✨ Ako ang iyong aesthetic Gemini AI assistant. May maipaglilingkod ba ako?' },
+      ],
+      2: [
+        { id: 1, sender: 'user', type: 'text', content: 'Hey Anya! Check out this track ✨' },
+        { id: 2, sender: 'user', type: 'music', content: { title: 'Lofi Chill Beats', artist: 'Aesthetic Sounds' }},
+        { id: 3, sender: 2, type: 'text', content: 'Omg super ganda! 😍 Love the vibes.' },
+      ]
+    };
+
+    const STICKERS = ['✨', '🌸', '☕️', '💫', '🧸', '🌿', '🐱', '🦋', '🧡', '☁️', '🌙', '💜'];
+
+    const formatTime = (seconds) => {
+      const mins = Math.floor(seconds / 60);
+      const secs = seconds % 60;
+      return `${mins}:${secs < 10 ? '0' : ''}${secs}`;
+    };
+
+    const simulateGeminiAI = (userPrompt) => {
+      const responses = [
+        `Wow, interesting! 🌟 Narito ang opinyon ko tungkol sa "${userPrompt}"...`,
+        `Oo naman! Matutulungan kita diyan. ✨ Sabihin mo lang ang mga detalye.`,
+        `Aesthetic response para kay: "${userPrompt}". Ano pa ang maitutulong ko? 🌿`,
+        `Kamusta! ✨ Bilang AI assistant, narito ang aking mungkahi...`
+      ];
+      return responses[Math.floor(Math.random() * responses.length)];
+    };
+
+    function App() {
+      const [user, setUser] = useState(null);
+      const [activeChatId, setActiveChatId] = useState(null);
+      const [messages, setMessages] = useState(MOCK_MESSAGES);
+      const [inputText, setInputText] = useState('');
+      const [showVideoCall, setShowVideoCall] = useState(false);
+      const [showProfile, setShowProfile] = useState(false);
+      const [showStickers, setShowStickers] = useState(false);
+      const [isRecording, setIsRecording] = useState(false);
+      const [recordingTime, setRecordingTime] = useState(0);
+      const [pwaInstallPrompt, setPwaInstallPrompt] = useState(false);
+      const [aiTyping, setAiTyping] = useState(false);
+
+      const activeChat = MOCK_CONTACTS.find(c => c.id === activeChatId);
+      const currentMessages = messages[activeChatId] || [];
+      const chatEndRef = useRef(null);
+
+      useEffect(() => {
+        chatEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+        if (window.lucide) window.lucide.createIcons();
+      }, [messages, activeChatId, user, showVideoCall, showProfile]);
+
+      useEffect(() => {
+        let timer;
+        if (isRecording) {
+          timer = setInterval(() => setRecordingTime(prev => prev + 1), 1000);
+        } else {
+          setRecordingTime(0);
+        }
+        return () => clearInterval(timer);
+      }, [isRecording]);
+
+      useEffect(() => {
+        const timeout = setTimeout(() => setPwaInstallPrompt(true), 2500);
+        return () => clearTimeout(timeout);
+      }, []);
+
+      const handleSendMessage = (type = 'text', content = inputText) => {
+        if ((type === 'text' && !content.trim()) || !activeChatId) return;
+
+        const newMessage = {
+          id: Date.now(),
+          sender: 'user',
+          type: type,
+          content: content,
+          time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+        };
+
+        setMessages(prev => ({
+          ...prev,
+          [activeChatId]: [...(prev[activeChatId] || []), newMessage]
+        }));
+        setInputText('');
+        setShowStickers(false);
+
+        if (activeChat?.isAI && type === 'text') {
+          setAiTyping(true);
+          setTimeout(() => {
+            const aiResponse = {
+              id: Date.now() + 1,
+              sender: 'gemini',
+              type: 'text',
+              content: simulateGeminiAI(content),
+              time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+            };
+            setMessages(prev => ({
+              ...prev,
+              [activeChatId]: [...(prev[activeChatId] || []), aiResponse]
+            }));
+            setAiTyping(false);
+          }, 1200);
+        }
+      };
+
+      const LoginModal = () => {
+        const [isSignup, setIsSignup] = useState(false);
+        return (
+          <div className="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
+            <div className={`p-8 w-full max-w-md ${glassClass}`}>
+              <div className="flex items-center gap-3 mb-6">
+                <Icon name="palette" className="w-8 h-8 text-violet-400" />
+                <h2 className={`text-3xl font-bold ${gradientText}`}>AestheticChat</h2>
+              </div>
+              <p className="text-slate-400 mb-8 text-sm">{isSignup ? 'Gumawa ng account para makipag-ugnayan.' : 'Mag-login para magpatuloy sa chat.'}</p>
+              <div className="space-y-4 mb-8">
+                {isSignup && <input type="text" placeholder="Pangalan" className={inputClass} />}
+                <input type="email" placeholder="Email" className={inputClass} defaultValue="user@aesthetic.io" />
+                <input type="password" placeholder="Password" className={inputClass} defaultValue="password123" />
+              </div>
+              <button onClick={() => setUser({ name: 'Aesthetic User', avatar: '✨', bio: '🌿 Feeling blissful', status: 'Online' })} className={btnPrimary}>
+                {isSignup ? 'Sign Up' : 'Login'}
+              </button>
+              <p className="text-center text-sm text-slate-500 mt-6 cursor-pointer hover:text-slate-300" onClick={() => setIsSignup(!isSignup)}>
+                {isSignup ? 'May account na? Login' : 'Wala pang account? Mag-sign up'}
+              </p>
+            </div>
+          </div>
+        );
+      };
+
+      const VideoCallOverlay = () => {
+        const [muted, setMuted] = useState(false);
+        const [cameraOff, setCameraOff] = useState(false);
+        const localVideoRef = useRef(null);
+
+        useEffect(() => {
+          navigator.mediaDevices?.getUserMedia({ video: true, audio: true })
+            .then(stream => { if (localVideoRef.current) localVideoRef.current.srcObject = stream; })
+            .catch(() => {});
+        }, []);
+
+        return (
+          <div className="fixed inset-0 z-50 bg-slate-950 p-6 flex flex-col justify-between">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-3">
+                <span className="text-4xl">{activeChat?.avatar}</span>
+                <div>
+                  <h4 className="text-lg font-bold text-white">{activeChat?.name}</h4>
+                  <p className="text-emerald-400 text-sm animate-pulse">On Call • 00:32</p>
+                </div>
+              </div>
+              <h2 className={`text-2xl font-bold ${gradientText}`}>AestheticCall</h2>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-center my-auto">
+              <div className={`h-64 md:h-80 ${glassClass} rounded-2xl flex items-center justify-center relative overflow-hidden bg-slate-900`}>
+                <span className="text-8xl opacity-30">{activeChat?.avatar}</span>
+                <div className="absolute bottom-4 left-4 text-xs bg-slate-950/80 px-3 py-1 rounded-full">{activeChat?.name}</div>
+              </div>
+              <div className={`h-64 md:h-80 ${glassClass} rounded-2xl flex items-center justify-center relative overflow-hidden bg-slate-900 border-2 border-violet-500`}>
+                {!cameraOff ? (
+                  <video ref={localVideoRef} autoPlay playsInline muted className="w-full h-full object-cover transform -scale-x-100" />
+                ) : (
+                  <div className="text-7xl text-slate-700">✨</div>
+                )}
+                <div className="absolute bottom-4 left-4 text-xs bg-slate-950/80 px-3 py-1 rounded-full">Ikaw (You)</div>
+              </div>
+            </div>
+
+            <div className="flex items-center justify-center gap-4 p-4 bg-slate-900/80 backdrop-blur rounded-full w-fit mx-auto border border-white/10">
+              <button onClick={() => setMuted(!muted)} className={`p-3 rounded-full ${muted ? 'bg-rose-600' : 'bg-slate-800 hover:bg-slate-700'}`}>
+                <Icon name={muted ? "mic-off" : "mic"} />
+              </button>
+              <button onClick={() => setCameraOff(!cameraOff)} className={`p-3 rounded-full ${cameraOff ? 'bg-rose-600' : 'bg-slate-800 hover:bg-slate-700'}`}>
+                <Icon name="camera" />
+              </button>
+              <button onClick={() => setShowVideoCall(false)} className="p-3 rounded-full bg-rose-600 hover:bg-rose-500">
+                <Icon name="power" />
+              </button>
+            </div>
+          </div>
+        );
+      };
+
+      if (!user) return <LoginModal />;
+
+      return (
+        <div className="h-screen w-full bg-slate-950 text-slate-100 flex flex-col font-sans overflow-hidden">
+          <div className="fixed top-[-10%] left-[-10%] w-[50%] h-[50%] bg-violet-800/20 rounded-full blur-[120px] pointer-events-none animation-pulse-slow"></div>
+          <div className="fixed bottom-[-10%] right-[-10%] w-[50%] h-[50%] bg-rose-800/20 rounded-full blur-[120px] pointer-events-none animation-pulse-slow"></div>
+
+          {pwaInstallPrompt && (
+            <div className="bg-gradient-to-r from-violet-600/30 via-indigo-600/30 to-rose-600/30 border-b border-white/10 p-3 text-center text-sm flex items-center justify-between backdrop-blur-lg z-20">
+              <div className="flex items-center gap-2 text-violet-100">
+                <Icon name="download" className="w-4 h-4" /> Download bilang app para sa mas mabilis na pag-chat.
+              </div>
+              <div className="flex gap-2">
+                <button onClick={() => setPwaInstallPrompt(false)} className="px-3 py-1 bg-white/10 rounded-md text-xs hover:bg-white/20">I-install</button>
+                <button onClick={() => setPwaInstallPrompt(false)}><Icon name="x" className="w-4 h-4 text-slate-400" /></button>
+              </div>
+            </div>
+          )}
+
+          <div className="flex flex-1 overflow-hidden p-2 md:p-4 gap-2 md:gap-4 relative z-10">
+            {/* SIDEBAR */}
+            <aside className={`${glassClass} w-20 md:w-80 flex flex-col`}>
+              <div className="p-4 md:p-6 border-b border-white/5 flex items-center justify-between">
+                <h1 className={`text-2xl font-bold hidden md:block ${gradientText}`}>AestheticChat</h1>
+                <Icon name="palette" className="w-7 h-7 text-violet-400 md:hidden" />
+                <button onClick={() => setShowProfile(true)} className="p-2 hover:bg-white/5 rounded-full"><Icon name="settings" className="w-5 h-5 text-slate-400" /></button>
+              </div>
+              <div className="p-4 border-b border-white/5 hidden md:block">
+                <input type="text" placeholder="Maghanap ng kausap..." className="w-full bg-slate-900/50 rounded-lg px-4 py-2 text-sm border border-white/5 text-white" />
+              </div>
+              <div className="flex-1 overflow-y-auto p-2 md:p-3 space-y-2">
+                {MOCK_CONTACTS.map(contact => (
+                  <div 
+                    key={contact.id} 
+                    onClick={() => setActiveChatId(contact.id)}
+                    className={`flex items-center gap-3 p-3 rounded-xl cursor-pointer transition-all ${activeChatId === contact.id ? 'bg-violet-600/30' : 'hover:bg-white/5'}`}>
+                    <div className="relative shrink-0">
+                      <span className="text-3xl md:text-2xl">{contact.avatar}</span>
+                      <span className={`absolute bottom-0 right-0 w-3 h-3 rounded-full border-2 border-slate-950 ${contact.status === 'Online' ? 'bg-emerald-500' : 'bg-slate-600'}`}></span>
+                    </div>
+                    <div className="flex-1 hidden md:block min-w-0">
+                      <div className="flex justify-between items-baseline">
+                        <h4 className={`font-semibold text-sm ${activeChatId === contact.id ? 'text-white' : 'text-slate-100'}`}>{contact.name}</h4>
+                        {contact.isAI && <span className="text-[10px] bg-violet-600 text-white px-1.5 py-0.5 rounded-full">AI</span>}
+                      </div>
+                      <p className="text-xs text-slate-400 truncate">{contact.bio}</p>
+                    </div>
+                  </div>
+                ))}
+              </div>
+              <div className="p-4 border-t border-white/5 flex items-center md:justify-between justify-center">
+                <div className="flex items-center gap-3">
+                  <span className="text-2xl">{user.avatar}</span>
+                  <div className="hidden md:block">
+                    <p className="text-sm font-semibold">{user.name}</p>
+                    <p className="text-xs text-emerald-400">● Online</p>
+                  </div>
+                </div>
+                <button onClick={() => setUser(null)} className="p-2 text-slate-500 hover:text-rose-400"><Icon name="power" className="w-4 h-4"/></button>
+              </div>
+            </aside>
+
+            {/* CHAT AREA */}
+            <main className={`${glassClass} flex-1 flex flex-col`}>
+              {activeChat ? (
+                <>
+                  <header className="p-4 md:px-6 md:py-4 border-b border-white/5 flex items-center justify-between">
+                    <div className="flex items-center gap-3">
+                      <span className="text-3xl">{activeChat.avatar}</span>
+                      <div>
+                        <h3 className="text-lg font-bold flex items-center gap-2">{activeChat.name}</h3>
+                        <p className="text-xs text-slate-400">{activeChat.status}</p>
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <button onClick={() => setShowVideoCall(true)} className="p-3 bg-white/5 rounded-xl hover:bg-violet-600/20 text-violet-400"><Icon name="video" /></button>
+                    </div>
+                  </header>
+
+                  <div className="flex-1 overflow-y-auto p-4 md:p-6 space-y-4 bg-slate-950/30">
+                    {currentMessages.map(msg => {
+                      const isUser = msg.sender === 'user';
+                      return (
+                        <div key={msg.id} className={`flex gap-3 ${isUser ? 'justify-end' : ''}`}>
+                          {!isUser && <span className="text-2xl self-end shrink-0">{activeChat.avatar}</span>}
+                          <div className={`p-4 rounded-2xl max-w-[80%] md:max-w-[60%] ${isUser ? 'bg-gradient-to-br from-violet-600 to-indigo-600 rounded-br-none' : 'bg-slate-900 rounded-bl-none border border-white/5'}`}>
+                            {msg.type === 'text' && <p className="text-sm">{msg.content}</p>}
+                            {msg.type === 'sticker' && <p className="text-5xl">{msg.content}</p>}
+                            {msg.type === 'music' && (
+                              <div className="flex items-center gap-3 bg-black/20 p-3 rounded-xl">
+                                <Icon name="music" className="w-6 h-6 text-violet-300" />
+                                <div>
+                                  <p className="text-sm font-semibold">{msg.content.title}</p>
+                                  <p className="text-xs text-slate-300">{msg.content.artist}</p>
+                                </div>
+                              </div>
+                            )}
+                            {msg.type === 'voicemail' && (
+                              <p className="text-sm flex items-center gap-2"><Icon name="mic" className="w-4 h-4"/> Voice Message ({formatTime(msg.content.duration)})</p>
+                            )}
+                            <span className="text-[10px] text-slate-400 mt-2 block text-right">{msg.time || '10:30 AM'}</span>
+                          </div>
+                        </div>
+                      );
+                    })}
+                    {aiTyping && <div className="text-xs text-violet-400 animate-pulse">Sumusulat ang Gemini AI... ✨</div>}
+                    <div ref={chatEndRef} />
+                  </div>
+
+                  <footer className="p-4 border-t border-white/5 bg-slate-900/50 relative">
+                    {showStickers && (
+                      <div className={`absolute bottom-full left-4 mb-4 p-4 ${glassClass} grid grid-cols-6 gap-3 shadow-2xl`}>
+                        {STICKERS.map(s => <button key={s} onClick={() => handleSendMessage('sticker', s)} className="text-3xl hover:scale-125 transition">{s}</button>)}
+                      </div>
+                    )}
+
+                    <div className="flex items-center gap-3">
+                      <button onClick={() => setShowStickers(!showStickers)} className="p-2 text-slate-400 hover:text-violet-400"><Icon name="smile" /></button>
+                      <input 
+                        type="text" 
+                        value={inputText}
+                        onChange={(e) => setInputText(e.target.value)}
+                        onKeyDown={(e) => e.key === 'Enter' && handleSendMessage()}
+                        placeholder={activeChat.isAI ? "Magtanong sa Gemini AI... ✨" : `Mensahe kay ${activeChat.name}...`} 
+                        className={inputClass} 
+                      />
+                      <button onClick={() => handleSendMessage()} className="p-3 bg-violet-600 rounded-xl hover:bg-violet-500"><Icon name="send" /></button>
+                    </div>
+                  </footer>
+                </>
+              ) : (
+                <div className="flex-1 flex flex-col items-center justify-center gap-4 text-center text-slate-500 p-10">
+                  <Icon name="palette" className="w-16 h-16 opacity-30" />
+                  <h3 className={`text-3xl font-bold ${gradientText} opacity-50`}>AestheticChat</h3>
+                  <p className="text-sm max-w-xs">Pumili ng contact sa kaliwa para magsimula.</p>
+                </div>
+              )}
+            </main>
+          </div>
+
+          {showVideoCall && <VideoCallOverlay />}
+        </div>
+      );
+    }
+
+    ReactDOM.createRoot(document.getElementById('root')).render(<App />);
+  </script>
+</body>
+</html>
